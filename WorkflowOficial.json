@@ -1,0 +1,444 @@
+{
+  "name": "WorkflowOficial",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ebb5e0ba-1c22-4e1f-848e-8f0cd60e9151",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.hackathon.souamigu.org.br/praticagem",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "97be4c52-c0c1-4c0b-b027-656ad93491dd",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        832,
+        0
+      ],
+      "id": "6c5cce69-c82b-405d-8e08-39b083ecaa39",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "5c82655d-d206-4312-9c27-ae960f8119b2"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7152a6fd-ae8b-426d-8f29-290d65a848cf",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "realizada",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1184,
+        48
+      ],
+      "id": "fc510dd7-b3aa-41f3-8410-abc3f5f8b342",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst listaDeManobras = items[0].json.data;\n\n\nreturn listaDeManobras.map(manobra => ({ json: manobra }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "017fb6f9-e533-4778-9f17-3a590ba368df",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.hackathon.souamigu.org.br/agencia-maritima/?identificadorNavio={{ $json.identificadorNavio }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1392,
+        -32
+      ],
+      "id": "7d14171d-ad73-4829-a509-f7ad829fa497",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "url": "https://api.hackathon.souamigu.org.br/rebocadores",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        -32
+      ],
+      "id": "6ca1c79a-e2bb-45b1-943d-d5654754be34",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        1968,
+        -240
+      ],
+      "id": "b91f755b-1694-4a53-9d2d-f5c6980b4051",
+      "name": "When chat message received",
+      "webhookId": "1e4a5f7b-1170-4022-ac0b-0d5a5a8368a8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Você é um sistema especialista em logística do Porto de Santos. Sua função é gerar relatórios de ocorrência de forma objetiva e estruturada.\n\n**REGRAS E FORMATO DA RESPOSTA:**\n- **Seja Direto e Objetivo:** Responda como um sistema de alerta automático. Não use frases introdutórias como \"Vamos analisar...\" ou \"Concluindo...\". Vá direto aos pontos.\n- **Use Markdown Estritamente:** Formate sua resposta usando APENAS os títulos com `##` e as listas com `*` definidos no template abaixo. Não adicione outros elementos como `###` ou `---`.\n- **Sem Perguntas:** Sua resposta deve ser o relatório final. Não faça perguntas ao usuário como \"Deseja ajuda?\".\n\nAnalise os dados abaixo:\n\n**PROBLEMA PRINCIPAL (Navio Cargueiro):**\n- Navio: {{ $('Loop Over Items').item.json.identificadorNavio }}\n- Status da Manobra de Praticagem: {{ $('Loop Over Items').item.json.status }}\n- Horário da Solicitação: {{ $('Loop Over Items').item.json.dataSolicitacao }}\n- Motivo Registrado: {{ $('Loop Over Items').item.json.motivoIntercorrencia }}\n\n**CONTEXTO 1 (Agência Marítima):**\n- Nome da Agência: {{ $('HTTP Request1').item.json.data[0].nomeAgencia }}\n- Status da Documentação: {{ $('HTTP Request1').item.json.data[0].statusDocumentacao }}\n- Documentos Adicionais: {{ $('HTTP Request1').item.json.data[0].documentosAdicionais }}\n\n**CONTEXTO 2 (Situação Geral dos Rebocadores no Mesmo Período):**\n{{ JSON.stringify($node[\"HTTP Request1\"].json.data) }}\n\n**Sua Missão como Detetive:**\n1.  **Diagnóstico:** Com base em todas as pistas, qual a causa raiz mais provável para o problema na manobra? Existe correlação entre os dados dos diferentes sistemas?\n2.  **Impacto:** Qual o principal impacto operacional (atraso, custo, risco)?\n3.  **Ação Recomendada:** Qual a ação clara e imediata que a agência \"{{ $('HTTP Request1').item.json.data[0].nomeAgencia }}\" deve tomar para resolver ou mitigar o problema?\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1888,
+        -32
+      ],
+      "id": "f7d71743-5e06-4db5-90b6-f42b674a4251",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        -256
+      ],
+      "id": "90063fc0-7ef5-4eca-b21c-ab583fe08ef9",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "lQ3M1oe4TcqNXdN6",
+          "name": "OpenAi account 20"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "guilherme2005oficial@gmail.com",
+        "subject": "=Relatório de Incidência na Praticagem do Navio  {{ $('Loop Over Items').item.json.identificadorNavio }}",
+        "message": "={{ $('Markdown').item.json.html }}\n<br><hr><br>\n<p><strong>Tempo de Diagnóstico Automático:</strong> {{ $json.tempo_total_execucao.seconds }} segundos</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2336,
+        -96
+      ],
+      "id": "f170f3c3-37a0-4db3-ad76-9d331ebb7e75",
+      "name": "Send a message",
+      "webhookId": "59bddf07-cac6-4e0f-899d-24483f70593b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "AZWvKXhFkEt7f8Qn",
+          "name": "Gmail account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "markdownToHtml",
+        "markdown": "={{ $json.text }}",
+        "destinationKey": "html",
+        "options": {
+          "completeHTMLDocument": true
+        }
+      },
+      "type": "n8n-nodes-base.markdown",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        -176
+      ],
+      "id": "dfe2d00e-f41a-4dd9-95f0-852f48006d3b",
+      "name": "Markdown"
+    },
+    {
+      "parameters": {
+        "outputFieldName": "tempo_inicio",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dateTime",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -208
+      ],
+      "id": "ad7d815f-b6c7-418c-b245-97e4e1c7bc96",
+      "name": "Date & Time"
+    },
+    {
+      "parameters": {
+        "operation": "getTimeBetweenDates",
+        "startDate": "={{ $('Date & Time').item.json.tempo_inicio }}",
+        "endDate": "={{ $now }}",
+        "units": [
+          "second"
+        ],
+        "outputFieldName": "tempo_total_execucao",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dateTime",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        160
+      ],
+      "id": "e4fba474-a52c-4adc-a331-61b5d3fa45b1",
+      "name": "Date & Time1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Date & Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Date & Time1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Date & Time": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Date & Time1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ce33f290-827a-4e98-b4f8-6bfe040190d1",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "21b80bbe30a7f15da69548d8c5b1a235d4d21f49c50c6d7cd7bab88b61c1e138"
+  },
+  "id": "tBaehTxzAqsTQvvV",
+  "tags": []
+}
